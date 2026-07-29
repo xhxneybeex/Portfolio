@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Emily Van Schaik | Portfolio</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">Emily Van Schaik</div>
+    <nav>
+      <ul>
+        <li><a href="#about">About</a></li>
+        <li><a href="#projects-2d">2D Projects</a></li>
+        <li><a href="#projects-3d">3D Projects</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <section class="gallery">
+    <div class="gallery-container" id="gallery">
+      <!-- Slides inserted dynamically by JS -->
+    </div>
+  </section>
+
+  <section id="about" class="section">
+    <h1>About Me</h1>
+    <p>Hi! I'm Emily. I'm a 2D/3D artist passionate about bringing ideas to life.</p>
+  </section>
+
+  <section id="projects-2d" class="section">
+    <h1>2D Projects</h1>
+    <div class="menu-container" id="menu-container-2d"></div>
+  </section>
+
+  <section id="projects-3d" class="section">
+    <h1>3D Projects</h1>
+    <div class="menu-container" id="menu-container-3d"></div>
+  </section>
+
+  <section id="contact" class="section">
+    <h1>Contact</h1>
+    <p>Get in touch via email: emily@example.com</p>
+  </section>
+
+  <dialog id="modal">
+    <span id="close-button">&times;</span>
+    <img id="modal-img" src="" alt="">
+    <h2 id="modal-name"></h2>
+    <p id="modal-description"></p>
+    <p id="modal-software"></p>
+  </dialog>
+
+  <script src="script.js"></script>
+</body>
+
+</html>
