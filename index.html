@@ -24,13 +24,42 @@
 
 <body>
 
+  <!-- Hidden, zero-size — exists only to define #squircleClip, a true
+       superellipse (G2-continuous "squircle") curve for .squircle
+       elements, referenced via `clip-path: url(#squircleClip)`. A plain
+       CSS border-radius rounded rect isn't the same shape: its corners are
+       circular arcs that meet the straight edges at a curvature
+       discontinuity (G1 at best), where a real squircle's curvature
+       changes smoothly all the way around. clipPathUnits="objectBoundingBox"
+       makes the same 0–1 path scale to fit whatever element uses it. -->
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <clipPath id="squircleClip" clipPathUnits="objectBoundingBox">
+      <path d="M 1.0,0.5 L 0.9995,0.6279 L 0.9979,0.6806 L 0.9952,0.7208 L 0.9914,0.7544 L 0.9866,0.7835 L 0.9806,0.8093 L 0.9735,0.8325 L 0.9653,0.8536 L 0.9559,0.8727 L 0.9454,0.8901 L 0.9335,0.906 L 0.9204,0.9204 L 0.906,0.9335 L 0.8901,0.9454 L 0.8727,0.9559 L 0.8536,0.9653 L 0.8325,0.9735 L 0.8093,0.9806 L 0.7835,0.9866 L 0.7544,0.9914 L 0.7208,0.9952 L 0.6806,0.9979 L 0.6279,0.9995 L 0.5,1.0 L 0.3721,0.9995 L 0.3194,0.9979 L 0.2792,0.9952 L 0.2456,0.9914 L 0.2165,0.9866 L 0.1907,0.9806 L 0.1675,0.9735 L 0.1464,0.9653 L 0.1273,0.9559 L 0.1099,0.9454 L 0.094,0.9335 L 0.0796,0.9204 L 0.0665,0.906 L 0.0546,0.8901 L 0.0441,0.8727 L 0.0347,0.8536 L 0.0265,0.8325 L 0.0194,0.8093 L 0.0134,0.7835 L 0.0086,0.7544 L 0.0048,0.7208 L 0.0021,0.6806 L 0.0005,0.6279 L 0.0,0.5 L 0.0005,0.3721 L 0.0021,0.3194 L 0.0048,0.2792 L 0.0086,0.2456 L 0.0134,0.2165 L 0.0194,0.1907 L 0.0265,0.1675 L 0.0347,0.1464 L 0.0441,0.1273 L 0.0546,0.1099 L 0.0665,0.094 L 0.0796,0.0796 L 0.094,0.0665 L 0.1099,0.0546 L 0.1273,0.0441 L 0.1464,0.0347 L 0.1675,0.0265 L 0.1907,0.0194 L 0.2165,0.0134 L 0.2456,0.0086 L 0.2792,0.0048 L 0.3194,0.0021 L 0.3721,0.0005 L 0.5,0.0 L 0.6279,0.0005 L 0.6806,0.0021 L 0.7208,0.0048 L 0.7544,0.0086 L 0.7835,0.0134 L 0.8093,0.0194 L 0.8325,0.0265 L 0.8536,0.0347 L 0.8727,0.0441 L 0.8901,0.0546 L 0.906,0.0665 L 0.9204,0.0796 L 0.9335,0.094 L 0.9454,0.1099 L 0.9559,0.1273 L 0.9653,0.1464 L 0.9735,0.1675 L 0.9806,0.1907 L 0.9866,0.2165 L 0.9914,0.2456 L 0.9952,0.2792 L 0.9979,0.3194 L 0.9995,0.3721 Z" />
+    </clipPath>
+  </svg>
+
   <!-- Top bar -->
   <div class="topbar">
     <div class="topbar-start">
       <div class="brand">Emily Van Schaik</div>
 
-      <!-- Tab strip selects the page directly, on every breakpoint. Built from PAGE_CONFIG in script.js. -->
+      <!-- Tab strip selects the page directly. Built from PAGE_CONFIG in
+           script.js. On narrow screens it's replaced by .page-menu below
+           (a dropdown) instead of letting the strip overflow into its own
+           horizontal scroll — see the max-width breakpoint in styles.css. -->
       <nav class="mobile-tabs" id="mobileTabs"></nav>
+
+      <!-- Narrow-screen stand-in for the tab strip: a single button naming
+           the current page that expands into a vertical list, rather than
+           a cramped horizontally-scrolling row of tabs. Built from the same
+           PAGE_CONFIG list in script.js. -->
+      <div class="page-menu" id="pageMenu">
+        <button type="button" class="page-menu-toggle" id="pageMenuToggle" aria-haspopup="true" aria-expanded="false">
+          <span id="pageMenuLabel"></span>
+          <span class="page-menu-caret" aria-hidden="true">&#9662;</span>
+        </button>
+        <div class="page-menu-list" id="pageMenuList" role="menu"></div>
+      </div>
     </div>
 
     <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">
@@ -56,30 +85,86 @@
     <g class="motion-layer motion-layer-front"></g>
   </svg>
 
-  <!-- Paged columns. Every column is a `.pager-page` with a `.page-inner` that
-       gets filled either inline (About, below — ships with this document so
-       it's visible immediately) or by fetching its own HTML file, per the
+  <!-- Paged columns. Every column is a `.pager-page` with a `.page-inner`
+       (the full-width scroll container, so a mouse wheel anywhere over the
+       column scrolls it, not just over the narrow text measure) wrapping a
+       `.page-content` (the actual centered, max-width column) that gets
+       filled either inline (Home, below — ships with this document so it's
+       visible immediately) or by fetching its own HTML file, per the
        PAGE_CONFIG list at the top of script.js. To add a new column: create
        its fragment under pages/, add one entry to PAGE_CONFIG, done — no
-       other markup here needs to change. -->
+       other markup here needs to change.
+
+       No column scrolls horizontally internally (no carousel, no swipe
+       strip) — the outer pager already moves horizontally, and nesting a
+       second horizontal motion inside a column read as broken. Everything
+       inside a column is a plain vertical scroll. -->
   <main class="pager" id="pager">
 
-    <section class="pager-page" data-hash="about" id="page-about">
+    <section class="pager-page" data-hash="home" id="page-home">
       <div class="page-inner">
-        <div class="row align-items-center gy-4">
-          <div class="col-md-4 text-center">
-            <img src="https://picsum.photos/seed/emily-portrait/400/400" alt="Portrait of Emily" class="about-portrait img-fluid rounded-circle">
+        <div class="page-content">
+
+          <!-- Intro: portrait left, opening line right, on every breakpoint
+               (col-5/col-7, not col-md-5/col-md-7 — this should never stack
+               into portrait-above-text on mobile).
+               The heading sits outside the row so align-items-center below
+               centers the portrait against the paragraph alone, not against
+               the taller heading+paragraph block. -->
+          <h1 class="section-title text-center text-md-end">Hi, I'm Emily</h1>
+          <div class="row align-items-center gy-4 intro-row">
+            <div class="col-5 text-center">
+              <div class="about-portrait-frame">
+                <img src="https://picsum.photos/seed/emily-portrait/500/500" alt="Portrait of Emily" class="about-portrait squircle">
+              </div>
+            </div>
+            <div class="col-7">
+              <p class="lead intro-lead">
+                I'm a 2D/3D artist and games major passionate about bringing ideas to life, from hand-drawn
+                illustration to fully rendered 3D characters and environments.
+              </p>
+            </div>
           </div>
-          <div class="col-md-8">
-            <h1 class="section-title text-md-start">About Me</h1>
-            <p class="lead">
-              Hi, I'm Emily — a 2D/3D artist and games major passionate about bringing ideas to life,
-              from hand-drawn illustration to fully rendered 3D characters and environments.
-            </p>
-            <p>
-              I work across traditional and digital media, with a focus on character design, environment art,
-              and game-ready 3D assets.
-            </p>
+
+          <!-- Featured work: 4 picks, stacked vertically (no grid — nothing on
+               this site sits more than 2-up, and this reads better as one at
+               a time anyway). Each jumps to its column and scrolls to that
+               specific piece (see data-target-hash/-anchor + script.js).
+               Title is big and centered by default; on hover it blurs/fades
+               out and a "click to see more" cue fades in at bottom-left. -->
+          <div class="mt-5">
+            <h2 class="section-subtitle text-center">Selected Work</h2>
+            <div class="featured-list mt-3">
+
+              <button type="button" class="featured-tile" data-target-hash="2dart" data-target-anchor="proj-2d-1">
+                <img src="https://picsum.photos/seed/feature1/900/500" alt="Project 1">
+                <span class="featured-tile-title">Project 1</span>
+                <span class="featured-tile-cta">Click to see more</span>
+              </button>
+
+              <button type="button" class="featured-tile" data-target-hash="3dart" data-target-anchor="proj-3d-1">
+                <img src="https://picsum.photos/seed/feature2/900/500" alt="Project 2">
+                <span class="featured-tile-title">Project 2</span>
+                <span class="featured-tile-cta">Click to see more</span>
+              </button>
+
+              <button type="button" class="featured-tile" data-target-hash="2dart" data-target-anchor="proj-2d-2">
+                <img src="https://picsum.photos/seed/feature3/900/500" alt="Project 3">
+                <span class="featured-tile-title">Project 3</span>
+                <span class="featured-tile-cta">Click to see more</span>
+              </button>
+
+              <button type="button" class="featured-tile" data-target-hash="3dart" data-target-anchor="proj-3d-2">
+                <img src="https://picsum.photos/seed/feature4/900/500" alt="Project 4">
+                <span class="featured-tile-title">Project 4</span>
+                <span class="featured-tile-cta">Click to see more</span>
+              </button>
+
+            </div>
+          </div>
+
+          <!-- Further personal details -->
+          <div class="mt-5 mx-auto text-start" style="max-width: 700px;">
             <p>
               Lorem ipsum dolor sit amet, consectetur adipiscing elit. Quisque nec viverra velit. Pellentesque
               consectetur sollicitudin sollicitudin. Duis finibus luctus massa. Nam id odio id est rhoncus rhoncus
@@ -101,24 +186,21 @@
 
   </main>
 
-  <!-- Project Detail Modal -->
-  <div class="modal fade" id="projectModal" tabindex="-1" aria-labelledby="projectModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h2 class="modal-title" id="projectModalLabel"></h2>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-          <img id="modal-img" src="" alt="" class="img-fluid rounded mb-3">
-          <p id="modal-description"></p>
-          <p id="modal-software" class="text-muted"></p>
-        </div>
-      </div>
+  <!-- Image lightbox: the clicked card's own thumbnail grows in place to
+       fill the screen (a FLIP transform in script.js), instead of a modal
+       appearing from nowhere. Starts empty/hidden — openProjectCard() in
+       script.js drives everything about it at click time. -->
+  <div class="lightbox" id="lightbox" aria-hidden="true">
+    <div class="lightbox-backdrop" id="lightboxBackdrop"></div>
+    <img class="lightbox-img" id="lightboxImg" src="" alt="" draggable="false">
+    <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Close">&times;</button>
+    <div class="lightbox-caption" id="lightboxCaption">
+      <h2 id="lightboxTitle"></h2>
+      <p id="lightboxDescription"></p>
+      <p id="lightboxSoftware" class="text-muted"></p>
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="script.js"></script>
 </body>
 

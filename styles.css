@@ -9,9 +9,31 @@
 
 :root {
   --topbar-height: 60px;
-  --page-pad: clamp(20px, 6vw, 120px);
+  /* Modest, non-growing text inset inside .page-content. Was previously a
+     clamp that grew with viewport width to double as rail clearance too —
+     but .page-content is ALSO capped at --content-max-width, so that growth
+     was eating directly into the fixed-width box from the inside: the
+     wider the screen, the more --page-pad grew, the narrower the actual
+     text got. Rail clearance is a separate, non-growing concern now (see
+     --rail-clearance below, applied to .pager-page instead). */
+  --page-pad: clamp(20px, 5vw, 32px);
+  --side-nav-width: 84px; /* desktop-only full-height prev/next rails */
+  --rail-clearance: calc(var(--side-nav-width) + 16px);
+  --content-max-width: 780px; /* keeps the vertical content column narrow and readable */
+
+  /* Distance of the fade where each arrow rail meets the navbar (border and
+     hover background both use this) — move -start/-end to change where the
+     fade begins/ends. It's a plain two-stop linear-gradient: a color-hint
+     stop for biasing the curve turned out to be unsafe (some browsers drop
+     the entire background value if a gradient's hint stop can't be parsed,
+     rather than just ignoring that stop), so this stays linear. Real curve
+     control would mean switching to an actual animated transition instead
+     (a cubic-bezier() timing function, like --ml-ease-* below). */
+  --arrow-fade-start: 24px;
+  --arrow-fade-end: 80px;
   --slide-duration: 0.6s;
   --jump-duration: 1s; /* ~67% longer, for multi-column skips */
+  --pager-ease: cubic-bezier(0.21, -0.01, 0.12, 1.01); /* inter-column slide/jump transform */
 
   /* Motion-line layers (back/mid/front) — durations and easing curves,
      tweak freely. Each layer is a <g> of generated <line>s that sweeps
@@ -28,6 +50,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #150f1e;
+  --bg-rgb: 21, 15, 30; /* same color as --bg, split out for rgba() use */
   --bg-alt: #1c1329;
   --card-bg: #241934;
   --text: #f2eefb;
@@ -41,12 +64,14 @@
   --scrollbar-track: #1c1329;
   --scrollbar-thumb: #5b4380;
   --scrollbar-thumb-hover: #8b5cf6;
+  --motion-line-color: rgba(245, 242, 235, 0.55); /* off-white */
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
     color-scheme: light;
     --bg: #f7f3fc;
+    --bg-rgb: 247, 243, 252; /* same color as --bg, split out for rgba() use */
     --bg-alt: #eee4fa;
     --card-bg: #ffffff;
     --text: #241a33;
@@ -60,12 +85,14 @@
     --scrollbar-track: #eee4fa;
     --scrollbar-thumb: #c4aef0;
     --scrollbar-thumb-hover: #7c3aed;
+    --motion-line-color: rgba(36, 26, 51, 0.5); /* dark, for light backgrounds */
   }
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #f7f3fc;
+  --bg-rgb: 247, 243, 252; /* same color as --bg, split out for rgba() use */
   --bg-alt: #eee4fa;
   --card-bg: #ffffff;
   --text: #241a33;
@@ -79,6 +106,7 @@
   --scrollbar-track: #eee4fa;
   --scrollbar-thumb: #c4aef0;
   --scrollbar-thumb-hover: #7c3aed;
+  --motion-line-color: rgba(36, 26, 51, 0.5); /* dark, for light backgrounds */
 }
 
 /* Custom scrollbars — the browser-default white bars read badly against
@@ -165,12 +193,21 @@ a {
   white-space: nowrap;
 }
 
-/* Tab strip — jumps straight to a column, on every breakpoint */
+/* Tab strip — jumps straight to a column. Below --nav-menu-breakpoint (see
+   .page-menu) it hands off to a dropdown instead of overflowing into its
+   own horizontal scroll, which read as broken next to the brand and theme
+   toggle on a narrow phone. */
 .mobile-tabs {
   display: flex;
   gap: 4px;
   overflow-x: auto;
   margin-left: 16px;
+}
+
+@media (max-width: 560px) {
+  .mobile-tabs {
+    display: none;
+  }
 }
 
 .theme-toggle {
@@ -211,57 +248,173 @@ a {
   border-bottom-color: var(--accent);
 }
 
+/* Narrow-screen stand-in for .mobile-tabs — see the breakpoint above. Named
+   for the page it's currently on, expands into a vertical list on click
+   instead of the tab strip's horizontal row (no room for that here). */
+.page-menu {
+  display: none;
+  position: relative;
+  min-width: 0;
+  margin-left: 16px;
+}
+
+@media (max-width: 560px) {
+  .page-menu {
+    display: block;
+  }
+}
+
+.page-menu-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-family: "Bebas Neue", sans-serif;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+  padding: 8px 4px;
+}
+
+.page-menu-toggle span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-menu-caret {
+  flex: 0 0 auto;
+  font-size: 0.7em;
+  color: var(--text-muted);
+  transition: transform 0.2s ease;
+}
+
+.page-menu.open .page-menu-caret {
+  transform: rotate(180deg);
+}
+
+.page-menu-list {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 160px;
+  padding: 6px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  z-index: 25;
+}
+
+.page-menu.open .page-menu-list {
+  display: flex;
+}
+
+.page-menu-item {
+  background: transparent;
+  border: none;
+  text-align: left;
+  color: var(--text-muted);
+  font-family: "Bebas Neue", sans-serif;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+
+.page-menu-item:hover,
+.page-menu-item:focus-visible {
+  background: var(--accent-soft);
+  color: var(--text);
+  outline: none;
+}
+
+.page-menu-item.active {
+  color: var(--accent);
+}
+
 /* ---------------------------------------------------------------------- */
-/* Margin arrows — visible on every breakpoint                            */
+/* Margin arrows — full-height rails, desktop only. Mobile navigates via   */
+/* the tab strip instead, so there's no side button competing for room on  */
+/* a narrow screen.                                                        */
 /* ---------------------------------------------------------------------- */
 
 .pager-arrow {
-  position: fixed;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 20;
-  display: flex;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  border: 1px solid var(--border-soft);
-  background: var(--surface-blur);
-  backdrop-filter: blur(8px);
-  color: var(--text);
-  font-size: 1.2rem;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s ease, transform 0.2s ease;
-}
-
-.pager-arrow:hover {
-  background: var(--accent-soft);
-  transform: translateY(-50%) scale(1.08);
-}
-
-.pager-arrow-left {
-  left: 12px;
-}
-
-.pager-arrow-right {
-  right: 12px;
+  display: none;
 }
 
 @media (min-width: 768px) {
+  .pager-arrow {
+    display: flex;
+    position: fixed;
+    top: var(--topbar-height);
+    bottom: 0;
+    z-index: 20;
+    width: var(--side-nav-width);
+    align-items: center;
+    justify-content: center;
+    border: none;
+    /* Same background as the navbar, so the seam between them (below)
+       reads as one continuous surface rather than two panels. */
+    background: var(--topbar-bg);
+    backdrop-filter: blur(8px);
+    color: var(--text);
+    font-size: 1.4rem;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  .pager-arrow:hover {
+    /* Same fade-in-from-the-navbar idea as the border gradient below, so
+       the hover highlight doesn't start with a hard edge right at the
+       seam either. Shape controlled by --arrow-fade-* in :root. */
+    background: linear-gradient(
+      to bottom,
+      var(--topbar-bg) 0,
+      var(--topbar-bg) var(--arrow-fade-start),
+      var(--accent-soft) var(--arrow-fade-end)
+    );
+    color: var(--accent);
+  }
+
+  /* A plain solid border here would draw a hard line right where the rail
+     meets the navbar. Fading it in with a gradient instead keeps that
+     corner seamless while still separating the rail from the page content
+     further down. */
   .pager-arrow-left {
-    left: 24px;
+    left: 0;
   }
 
   .pager-arrow-right {
-    right: 24px;
+    right: 0;
   }
-}
 
-@media (max-width: 767.98px) {
-  .pager-arrow {
-    width: 44px;
-    height: 44px;
-    font-size: 1rem;
+  .pager-arrow-left::after,
+  .pager-arrow-right::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    /* Same shape as the hover gradient above, via the shared --arrow-fade-* vars. */
+    background: linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent var(--arrow-fade-start),
+      var(--border-soft) var(--arrow-fade-end)
+    );
+  }
+
+  .pager-arrow-left::after {
+    right: 0;
+  }
+
+  .pager-arrow-right::after {
+    left: 0;
   }
 }
 
@@ -286,9 +439,23 @@ a {
   left: 0;
   width: 100%;
   height: 100%;
-  transition: transform var(--slide-duration) cubic-bezier(0.65, 0, 0.35, 1),
-    filter var(--slide-duration) ease, opacity var(--slide-duration) ease;
+  box-sizing: border-box;
+  transition: transform var(--slide-duration) var(--pager-ease), filter var(--slide-duration) ease,
+    opacity var(--slide-duration) ease;
   will-change: transform;
+}
+
+/* Reserve a safe zone clear of the full-height arrow rails, so
+   .page-content (centered inside it via max-width + margin:auto) never
+   drifts underneath them at narrower desktop widths. This is a fixed
+   inset, not viewport-scaled — once the safe zone is wide enough to fit
+   --content-max-width, any further screen width just becomes symmetric
+   whitespace outside .page-content instead of squeezing it. */
+@media (min-width: 768px) {
+  .pager-page {
+    padding-left: var(--rail-clearance);
+    padding-right: var(--rail-clearance);
+  }
 }
 
 /* Applied to columns being skipped over during a multi-column jump, and to
@@ -299,8 +466,8 @@ a {
 }
 
 .pager-page.pager-page-skip {
-  filter: blur(6px) grayscale(75%) brightness(0.55);
-  opacity: 0.6;
+  filter: blur(2px) grayscale(35%) brightness(0.75);
+  opacity: 0.75;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -320,7 +487,7 @@ a {
 }
 
 .motion-lines line {
-  stroke: rgba(245, 242, 235, 0.55); /* off-white, a bit transparent */
+  stroke: var(--motion-line-color);
   stroke-linecap: round;
 }
 
@@ -362,13 +529,16 @@ a {
   100% { transform: translateX(130%); opacity: 0; }
 }
 
+/* The scroll container spans the column's FULL width (inset only by
+   .pager-page's rail-clearance padding) rather than just the readable
+   text column, so a mouse wheel anywhere over the column — including the
+   whitespace to either side of .page-content below — actually scrolls it.
+   .page-content carries the max-width/centering that used to live here. */
 .page-inner {
+  width: 100%;
   height: 100%;
   overflow-y: auto;
   box-sizing: border-box;
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: calc(var(--topbar-height) + 30px) var(--page-pad) 60px;
 
   /* Replaced by .page-scrollbar below — a native bar here would start at
      the very top of the column, under the fixed/blurred navbar, and get
@@ -380,6 +550,13 @@ a {
 
 .page-inner::-webkit-scrollbar {
   display: none;
+}
+
+.page-content {
+  box-sizing: border-box;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: calc(var(--topbar-height) + 30px) var(--page-pad) 60px;
 }
 
 /* Custom scroll indicator: starts below the navbar (so content can still
@@ -410,83 +587,162 @@ a {
   opacity: 1;
 }
 
-/* Lets the hero gallery bleed edge-to-edge past .page-inner's own margins */
-.full-bleed {
-  margin-left: calc(-1 * var(--page-pad));
-  margin-right: calc(-1 * var(--page-pad));
-}
-
 /* ---------------------------------------------------------------------- */
-/* Hero — desktop carousel                                                 */
+/* Home intro — portrait + opening line. No carousel/swipe-strip here (or  */
+/* anywhere else): the outer pager already moves horizontally, and a      */
+/* second horizontal motion nested inside a column read as broken.        */
 /* ---------------------------------------------------------------------- */
 
-#heroCarousel .carousel-item img {
-  height: 55vh;
-  min-height: 380px;
-  object-fit: cover;
+.section-subtitle {
+  font-family: "Bebas Neue", sans-serif;
+  letter-spacing: 0.03em;
+  font-size: 2rem;
+  margin-bottom: 0.5rem;
 }
 
-#heroCarousel .carousel-caption h3 {
-  font-size: 2.5rem;
-  background: rgba(0, 0, 0, 0.5);
+.intro-row {
+  /* Tighter gap than Bootstrap's default 1.5rem, so the paragraph's left
+     edge sits closer to the portrait next to it. */
+  --bs-gutter-x: 0.75rem;
+}
+
+.intro-lead {
+  font-size: 1.05rem;
+  text-align: justify;
+}
+
+/* The border can't just be `border:` on the image, because that draws a
+   rectangular box outline regardless of the clip-path shape underneath —
+   it would frame a square around a squircle. Instead this is a same-shape
+   "frame": an accent-colored box clipped to the identical squircle path,
+   slightly larger than the image (by `padding`) so a uniform ring of it
+   shows around the edge. */
+.about-portrait-frame {
   display: inline-block;
-  padding: 0.25em 0.75em;
-  border-radius: 4px;
-}
-
-/* ---------------------------------------------------------------------- */
-/* Hero — mobile scroll-snap strip                                        */
-/* ---------------------------------------------------------------------- */
-
-.hero-scroll {
-  display: flex;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-}
-
-.hero-scroll-item {
-  position: relative;
-  flex: 0 0 90%;
-  scroll-snap-align: center;
-  margin-right: 4vw;
-}
-
-.hero-scroll-item:first-child {
-  margin-left: 5vw;
-}
-
-.hero-scroll-item img {
   width: 100%;
-  height: 45vh;
-  min-height: 260px;
-  object-fit: cover;
-  border-radius: 10px;
+  /* col-5/col-7 are fixed grid fractions, not sized to their content, so
+     growing this can only fill more of the portrait's own column — it has
+     no way to shrink the paragraph's col-7 next to it. */
+  max-width: 150px;
+  aspect-ratio: 1 / 1;
+  padding: 3px;
+  background: var(--accent);
+  clip-path: url(#squircleClip);
+  box-sizing: border-box;
 }
-
-.hero-scroll-caption {
-  position: absolute;
-  bottom: 12px;
-  left: 12px;
-  background: rgba(0, 0, 0, 0.6);
-  padding: 4px 10px;
-  border-radius: 4px;
-  font-size: 1.2rem;
-}
-
-.hero-tagline {
-  padding: 30px 20px 0;
-}
-
-/* ---------------------------------------------------------------------- */
-/* About portrait                                                         */
-/* ---------------------------------------------------------------------- */
 
 .about-portrait {
-  width: 220px;
-  height: 220px;
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  border: 3px solid var(--accent);
+}
+
+/* True superellipse curve (see #squircleClip in index.html), not a
+   border-radius approximation — enforce 1:1 so it doesn't distort. */
+.squircle {
+  aspect-ratio: 1 / 1;
+  clip-path: url(#squircleClip);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Featured-work tiles (Home) — jump to the piece's column on click, see  */
+/* goToPageWithAnchor in script.js. Stacked vertically, one per row —     */
+/* nothing on this site sits more than 2-up, and a single wide tile at a  */
+/* time reads better here than a grid anyway.                             */
+/* ---------------------------------------------------------------------- */
+
+.featured-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.featured-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  background: none;
+  /* Shared by the title bar and the CTA patch below, so they're
+     guaranteed to actually match rather than just carrying the same
+     literal value twice. Theme-aware — dark mode gets the same purple
+     tint as the dark background with white text; light mode flips to a
+     light bar with dark text — rather than a fixed black overlay either
+     way. */
+  --tile-text: var(--text);
+}
+
+.featured-tile img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  transition: transform 0.3s ease, filter 0.3s ease;
+}
+
+.featured-tile:hover img,
+.featured-tile:focus-visible img {
+  transform: scale(1.05);
+}
+
+/* A drop-shadow alone doesn't hold up against a busy/light photo. This is
+   a horizontal bar behind the title instead — its own blurred background
+   (themed, see --bg-rgb) guarantees contrast no matter what's in the image. */
+.featured-tile-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 20px;
+  text-align: center;
+  background: rgba(var(--bg-rgb), 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: var(--tile-text);
+  font-family: "Bebas Neue", sans-serif;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  transition: opacity 0.3s ease, filter 0.3s ease;
+}
+
+.featured-tile:hover .featured-tile-title,
+.featured-tile:focus-visible .featured-tile-title {
+  opacity: 0;
+  filter: blur(10px);
+}
+
+/* Only this corner darkens/lightens (not the whole image) — its own
+   themed, blurred background is what the CTA text needs for contrast,
+   sized to the text itself rather than a guessed-at overlay region. */
+.featured-tile-cta {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 10px 16px;
+  background: rgba(var(--bg-rgb), 0.6);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border-top-right-radius: 10px;
+  color: var(--tile-text);
+  font-family: "Poppins", sans-serif;
+  font-size: 0.9rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.featured-tile:hover .featured-tile-cta,
+.featured-tile:focus-visible .featured-tile-cta {
+  opacity: 1;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -500,6 +756,11 @@ a {
   cursor: pointer;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
   height: 100%;
+  /* The Selected Work tiles on Home scrollIntoView() a card by id (see
+     goToPageWithAnchor() in script.js) — without this, aligning the card's
+     top edge with the scroll container's top edge tucks it exactly under
+     the fixed, blurred navbar instead of clearing it. */
+  scroll-margin-top: calc(var(--topbar-height) + 20px);
 }
 
 .menu-card:hover,
@@ -517,7 +778,7 @@ a {
 }
 
 .menu-card h2 {
-  margin-top: 10px;
+  margin-bottom: 10px;
   font-size: 1.5rem;
 }
 
@@ -540,26 +801,148 @@ a {
 }
 
 /* ---------------------------------------------------------------------- */
-/* Modal                                                                   */
+/* Image lightbox                                                         */
+/*                                                                          */
+/* The clicked card's own thumbnail grows in place to fill the screen (a  */
+/* FLIP transform on .lightbox-img, driven from script.js) rather than a  */
+/* separate element materializing out of nowhere. Clicking the expanded   */
+/* image drops the caption and switches to an edge-to-edge zoom/pan mode  */
+/* (wheel to zoom, drag or pinch to pan).                                 */
 /* ---------------------------------------------------------------------- */
 
-.modal-content {
-  background-color: var(--card-bg);
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.lightbox.active {
+  pointer-events: auto;
+}
+
+/* Dims independently of the image/caption/close-button fades, and on its
+   own timing — half the geometry transition's length — so the rest of the
+   page visibly darkens over the first half of the open animation instead
+   of snapping straight to full dim on the very first frame. */
+.lightbox-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  opacity: 0;
+  transition: opacity 0.225s ease;
+}
+
+.lightbox.active .lightbox-backdrop {
+  opacity: 1;
+}
+
+.lightbox-img {
+  position: fixed;
+  object-fit: contain;
+  /* Hidden until openProjectCard() sets visibility:visible — without this
+     the empty src="" it starts with (before any card's ever been clicked)
+     shows a broken-image icon sitting at the element's default position. */
+  visibility: hidden;
+  /* No default radius here — it's set inline from the clicked thumbnail's
+     own computed border-radius at the start of each open/close (see
+     openProjectCard()/closeLightbox() in script.js), so it animates from
+     the thumbnail's actual rounded corners down to this sharp 0 rather
+     than jumping between two constants. */
+  border-radius: 0;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  cursor: zoom-in;
+  /* Without these, mousedown-drag on an <img> starts the browser's native
+     image drag-and-drop instead of the pan gesture wired up in script.js. */
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: top 0.45s cubic-bezier(0.22, 0.61, 0.36, 1), left 0.45s cubic-bezier(0.22, 0.61, 0.36, 1),
+    width 0.45s cubic-bezier(0.22, 0.61, 0.36, 1), height 0.45s cubic-bezier(0.22, 0.61, 0.36, 1),
+    border-radius 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* .expanded has no geometry rule here on purpose: with object-fit: contain,
+   a box whose aspect ratio doesn't match the image's own leaves the box's
+   corners as unpainted letterbox space, so border-radius has nothing
+   visible to round there. Instead, script.js (see computeExpandedRect())
+   sizes the box in JS to the image's actual aspect ratio — clamped to the
+   same ~92vw × 62vh reserved area this used to hard-code, still leaving
+   room below for .lightbox-caption — so the box always hugs the image
+   exactly and rounded corners land on real pixels. */
+
+.lightbox-img.zoomed {
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  cursor: grab;
+  touch-action: none;
+}
+
+.lightbox-img.zoomed:active {
+  cursor: grabbing;
+}
+
+.lightbox-close {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 61;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(var(--bg-rgb), 0.6);
+  backdrop-filter: blur(6px);
   color: var(--text);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.3s ease 0.15s, transform 0.3s ease 0.15s;
 }
 
-.modal-header {
-  border-bottom-color: var(--border-soft);
+.lightbox.active .lightbox-close {
+  opacity: 1;
+  transform: scale(1);
 }
 
-/* Bootstrap's close icon is drawn black; only the dark theme needs it
-   inverted to stay visible against --card-bg. */
-:root[data-theme="dark"] .btn-close {
-  filter: invert(1) grayscale(100%) brightness(200%);
+.lightbox-caption {
+  position: fixed;
+  left: 4vw;
+  right: 4vw;
+  bottom: 3vh;
+  z-index: 61;
+  max-height: 27vh;
+  overflow-y: auto;
+  padding: 16px 20px;
+  background: rgba(var(--bg-rgb), 0.7);
+  backdrop-filter: blur(8px);
+  border-radius: 8px;
+  color: var(--text);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.3s ease 0.15s, transform 0.3s ease 0.15s;
 }
 
-#modal-software {
-  font-size: 0.9rem;
+.lightbox.caption-visible .lightbox-caption {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.lightbox-caption h2 {
+  font-size: 1.4rem;
+  margin-bottom: 6px;
+}
+
+.lightbox-caption p {
+  margin-bottom: 4px;
+}
+
+.lightbox-caption p:last-child {
+  margin-bottom: 0;
 }
 
 /* ---------------------------------------------------------------------- */
