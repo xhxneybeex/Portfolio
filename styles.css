@@ -1,0 +1,571 @@
+/* ---------------------------------------------------------------------- */
+/* Theme                                                                   */
+/*                                                                          */
+/* Two purple-oriented palettes, switched by [data-theme] on <html>. The   */
+/* attribute is set as early as possible by an inline script in <head>     */
+/* (system preference, or a saved override) and flipped at runtime by the */
+/* theme-toggle button in script.js — see THEME_KEY there.                */
+/* ---------------------------------------------------------------------- */
+
+:root {
+  --topbar-height: 60px;
+  --page-pad: clamp(20px, 6vw, 120px);
+  --slide-duration: 0.6s;
+  --jump-duration: 1s; /* ~67% longer, for multi-column skips */
+
+  /* Motion-line layers (back/mid/front) — durations and easing curves,
+     tweak freely. Each layer is a <g> of generated <line>s that sweeps
+     once across the overlay while a jump is skipping past columns. */
+  --ml-duration-back: 1.3s;
+  --ml-duration-mid: 1s;
+  --ml-duration-front: 0.75s;
+  --ml-ease-back: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ml-ease-mid: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ml-ease-front: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #150f1e;
+  --bg-alt: #1c1329;
+  --card-bg: #241934;
+  --text: #f2eefb;
+  --text-muted: #b7a8d4;
+  --accent: #b083f5;
+  --accent-strong: #8b5cf6;
+  --accent-soft: rgba(176, 131, 245, 0.22);
+  --topbar-bg: rgba(21, 15, 30, 0.85);
+  --surface-blur: rgba(36, 25, 52, 0.45);
+  --border-soft: rgba(255, 255, 255, 0.12);
+  --scrollbar-track: #1c1329;
+  --scrollbar-thumb: #5b4380;
+  --scrollbar-thumb-hover: #8b5cf6;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --bg: #f7f3fc;
+    --bg-alt: #eee4fa;
+    --card-bg: #ffffff;
+    --text: #241a33;
+    --text-muted: #6b5c85;
+    --accent: #7c3aed;
+    --accent-strong: #6d28d9;
+    --accent-soft: rgba(124, 58, 237, 0.14);
+    --topbar-bg: rgba(247, 243, 252, 0.85);
+    --surface-blur: rgba(255, 255, 255, 0.55);
+    --border-soft: rgba(36, 26, 51, 0.12);
+    --scrollbar-track: #eee4fa;
+    --scrollbar-thumb: #c4aef0;
+    --scrollbar-thumb-hover: #7c3aed;
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f3fc;
+  --bg-alt: #eee4fa;
+  --card-bg: #ffffff;
+  --text: #241a33;
+  --text-muted: #6b5c85;
+  --accent: #7c3aed;
+  --accent-strong: #6d28d9;
+  --accent-soft: rgba(124, 58, 237, 0.14);
+  --topbar-bg: rgba(247, 243, 252, 0.85);
+  --surface-blur: rgba(255, 255, 255, 0.55);
+  --border-soft: rgba(36, 26, 51, 0.12);
+  --scrollbar-track: #eee4fa;
+  --scrollbar-thumb: #c4aef0;
+  --scrollbar-thumb-hover: #7c3aed;
+}
+
+/* Custom scrollbars — the browser-default white bars read badly against
+   either theme, so both are drawn from the same palette as everything
+   else. scrollbar-color covers Firefox; the ::-webkit- rules cover
+   Chrome/Safari/Edge. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 8px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden; /* the pager owns scrolling, per-column */
+}
+
+body {
+  font-family: "Poppins", sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+h1, h2, h3, .brand {
+  font-family: "Bebas Neue", sans-serif;
+  letter-spacing: 0.03em;
+}
+
+.section-title {
+  font-size: 3rem;
+  margin-bottom: 1rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Top bar                                                                 */
+/* ---------------------------------------------------------------------- */
+
+.topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--topbar-height);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 20px;
+  background-color: var(--topbar-bg);
+  backdrop-filter: blur(6px);
+}
+
+.topbar-start {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+}
+
+.brand {
+  font-size: 1.6rem;
+  white-space: nowrap;
+}
+
+/* Tab strip — jumps straight to a column, on every breakpoint */
+.mobile-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  margin-left: 16px;
+}
+
+.theme-toggle {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-blur);
+  color: var(--text);
+  font-size: 1.1rem;
+  line-height: 1;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.theme-toggle:hover {
+  background: var(--accent-soft);
+  transform: scale(1.08);
+}
+
+.mobile-tab {
+  flex: 0 0 auto;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-family: "Bebas Neue", sans-serif;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+  padding: 8px 10px;
+  border-bottom: 2px solid transparent;
+}
+
+.mobile-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Margin arrows — visible on every breakpoint                            */
+/* ---------------------------------------------------------------------- */
+
+.pager-arrow {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  display: flex;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-blur);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  font-size: 1.2rem;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.pager-arrow:hover {
+  background: var(--accent-soft);
+  transform: translateY(-50%) scale(1.08);
+}
+
+.pager-arrow-left {
+  left: 12px;
+}
+
+.pager-arrow-right {
+  right: 12px;
+}
+
+@media (min-width: 768px) {
+  .pager-arrow-left {
+    left: 24px;
+  }
+
+  .pager-arrow-right {
+    right: 24px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .pager-arrow {
+    width: 44px;
+    height: 44px;
+    font-size: 1rem;
+  }
+}
+
+/* ---------------------------------------------------------------------- */
+/* Pager — horizontal, wrap-around columns                                */
+/* ---------------------------------------------------------------------- */
+
+.pager {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden; /* revealed once initial positions are set */
+}
+
+.pager.ready {
+  visibility: visible;
+}
+
+.pager-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transition: transform var(--slide-duration) cubic-bezier(0.65, 0, 0.35, 1),
+    filter var(--slide-duration) ease, opacity var(--slide-duration) ease;
+  will-change: transform;
+}
+
+/* Applied to columns being skipped over during a multi-column jump, and to
+   the whole jump's transform/filter transitions (longer than a normal
+   single-step slide so the pass-through reads clearly at 60fps). */
+.pager-page.pager-page-jumping {
+  transition-duration: var(--jump-duration);
+}
+
+.pager-page.pager-page-skip {
+  filter: blur(6px) grayscale(75%) brightness(0.55);
+  opacity: 0.6;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Motion lines — flashed while a jump skips past columns.                */
+/* Three layers sweep independently (durations/curves set in :root above) */
+/* for a parallax effect: back = slow/thin, front = fast/thick.           */
+/* ---------------------------------------------------------------------- */
+
+.motion-lines {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.motion-lines line {
+  stroke: rgba(245, 242, 235, 0.55); /* off-white, a bit transparent */
+  stroke-linecap: round;
+}
+
+.motion-lines.active {
+  animation: motionLinesFade var(--jump-duration) ease-out;
+}
+
+.motion-lines.reverse {
+  transform: scaleX(-1);
+}
+
+.motion-layer {
+  transform: translateX(-25%);
+  opacity: 0;
+}
+
+.motion-lines.active .motion-layer-back {
+  animation: motionLinesSweep var(--ml-duration-back) var(--ml-ease-back);
+}
+
+.motion-lines.active .motion-layer-mid {
+  animation: motionLinesSweep var(--ml-duration-mid) var(--ml-ease-mid);
+}
+
+.motion-lines.active .motion-layer-front {
+  animation: motionLinesSweep var(--ml-duration-front) var(--ml-ease-front);
+}
+
+@keyframes motionLinesFade {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes motionLinesSweep {
+  0% { transform: translateX(-25%); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateX(130%); opacity: 0; }
+}
+
+.page-inner {
+  height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: calc(var(--topbar-height) + 30px) var(--page-pad) 60px;
+
+  /* Replaced by .page-scrollbar below — a native bar here would start at
+     the very top of the column, under the fixed/blurred navbar, and get
+     visually clipped by it; it would also slide with the column during a
+     pager move. */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.page-inner::-webkit-scrollbar {
+  display: none;
+}
+
+/* Custom scroll indicator: starts below the navbar (so content can still
+   scroll underneath it, blurred, without cutting the bar off), fades in
+   only while actively scrolling, and is force-hidden the instant its
+   column starts a pager move (see hideAllScrollbarThumbs in script.js). */
+.page-scrollbar {
+  position: absolute;
+  top: var(--topbar-height);
+  right: 2px;
+  bottom: 0;
+  width: 6px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.page-scrollbar-thumb {
+  position: absolute;
+  right: 0;
+  width: 6px;
+  border-radius: 8px;
+  background: var(--scrollbar-thumb);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.page-scrollbar-thumb.visible {
+  opacity: 1;
+}
+
+/* Lets the hero gallery bleed edge-to-edge past .page-inner's own margins */
+.full-bleed {
+  margin-left: calc(-1 * var(--page-pad));
+  margin-right: calc(-1 * var(--page-pad));
+}
+
+/* ---------------------------------------------------------------------- */
+/* Hero — desktop carousel                                                 */
+/* ---------------------------------------------------------------------- */
+
+#heroCarousel .carousel-item img {
+  height: 55vh;
+  min-height: 380px;
+  object-fit: cover;
+}
+
+#heroCarousel .carousel-caption h3 {
+  font-size: 2.5rem;
+  background: rgba(0, 0, 0, 0.5);
+  display: inline-block;
+  padding: 0.25em 0.75em;
+  border-radius: 4px;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Hero — mobile scroll-snap strip                                        */
+/* ---------------------------------------------------------------------- */
+
+.hero-scroll {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+}
+
+.hero-scroll-item {
+  position: relative;
+  flex: 0 0 90%;
+  scroll-snap-align: center;
+  margin-right: 4vw;
+}
+
+.hero-scroll-item:first-child {
+  margin-left: 5vw;
+}
+
+.hero-scroll-item img {
+  width: 100%;
+  height: 45vh;
+  min-height: 260px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.hero-scroll-caption {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 1.2rem;
+}
+
+.hero-tagline {
+  padding: 30px 20px 0;
+}
+
+/* ---------------------------------------------------------------------- */
+/* About portrait                                                         */
+/* ---------------------------------------------------------------------- */
+
+.about-portrait {
+  width: 220px;
+  height: 220px;
+  object-fit: cover;
+  border: 3px solid var(--accent);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Project cards                                                          */
+/* ---------------------------------------------------------------------- */
+
+.menu-card {
+  background: var(--card-bg);
+  padding: 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  height: 100%;
+}
+
+.menu-card:hover,
+.menu-card:focus-visible {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  outline: none;
+}
+
+.menu-card img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.menu-card h2 {
+  margin-top: 10px;
+  font-size: 1.5rem;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Buttons                                                                */
+/* ---------------------------------------------------------------------- */
+
+/* Bootstrap's btn-outline-light is a hardcoded white — invisible against
+   the light theme's pale background. This is the same idea, themed. */
+.btn-accent-outline {
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  background: transparent;
+}
+
+.btn-accent-outline:hover,
+.btn-accent-outline:focus {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Modal                                                                   */
+/* ---------------------------------------------------------------------- */
+
+.modal-content {
+  background-color: var(--card-bg);
+  color: var(--text);
+}
+
+.modal-header {
+  border-bottom-color: var(--border-soft);
+}
+
+/* Bootstrap's close icon is drawn black; only the dark theme needs it
+   inverted to stay visible against --card-bg. */
+:root[data-theme="dark"] .btn-close {
+  filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+#modal-software {
+  font-size: 0.9rem;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Footer (lives inside the contact column)                                */
+/* ---------------------------------------------------------------------- */
+
+footer {
+  color: var(--text-muted);
+}
