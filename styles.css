@@ -204,7 +204,7 @@ a {
   margin-left: 16px;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 500px) {
   .mobile-tabs {
     display: none;
   }
@@ -258,7 +258,7 @@ a {
   margin-left: 16px;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 500px) {
   .page-menu {
     display: block;
   }
